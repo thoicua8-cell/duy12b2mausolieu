@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phân Tích Số Liệu & Ghép Nhóm Thống Kê</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg transition-opacity duration-200">
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Thống Kê &amp; Ghép Nhóm Số Liệu</h1>
+          <p class="text-xs text-slate-500">Chuyển đổi mẫu số liệu • Tính Trung vị, Mốt, Tứ phân vị</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Xuất CSV</span>
+        </button>
+        <button id="btn-copy-table" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-xs sm:text-sm font-medium text-white hover:bg-indigo-700 transition shadow-sm">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span>Sao chép bảng</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Top Section: Input & Grouping Controls -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Data Entry -->
+      <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+            <span>1. Nhập hoặc tạo bảng số liệu</span>
+          </h2>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-preset="freqTable" class="preset-btn px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-xs font-medium text-indigo-700 transition">Bảng tần số</button>
+            <button type="button" data-preset="scores" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-medium text-slate-700 transition">Điểm thi (40)</button>
+            <button type="button" data-preset="heights" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-medium text-slate-700 transition">Chiều cao (36)</button>
+            <button type="button" id="btn-random" class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-xs font-medium text-emerald-700 transition inline-flex items-center gap-1">
+              <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+              <span>Ngẫu nhiên</span>
+            </button>
+            <button type="button" id="btn-clear" class="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700 transition">Xóa hết</button>
+          </div>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex border-b border-slate-200 text-xs sm:text-sm font-medium">
+          <button type="button" id="tab-raw-text" class="px-3 py-2 border-b-2 border-indigo-600 text-indigo-600">Nhập dãy số</button>
+          <button type="button" id="tab-raw-table" class="px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800">Bảng số liệu (<span id="raw-count-badge">0</span>)</button>
+        </div>
+
+        <!-- Tab 1: Textarea Input -->
+        <div id="panel-raw-text" class="space-y-3">
+          <div class="space-y-1">
+            <label for="raw-input" class="block text-xs font-medium text-slate-700">
+              Dòng 1 — Giá trị (xᵢ) <span class="font-normal text-slate-500">(cách nhau bởi dấu phẩy, khoảng trắng hoặc xuống dòng)</span>
+            </label>
+            <textarea id="raw-input" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition font-mono" placeholder="Ví dụ: 5, 6, 7, 8, 9, 10"></textarea>
+          </div>
+          <div class="space-y-1">
+            <label for="freq-input" class="block text-xs font-medium text-slate-700">
+              Dòng 2 — Tần số riêng tương ứng (nᵢ) <span class="font-normal text-slate-500">(tùy chọn — để trống nếu mỗi giá trị có tần số là 1)</span>
+            </label>
+            <textarea id="freq-input" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition font-mono" placeholder="Ví dụ: 2, 5, 8, 12, 9, 4"></textarea>
+          </div>
+          <p id="freq-mismatch-warning" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5"></p>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span id="parse-status">Đã nhận diện: 0 giá trị</span>
+            <button type="button" id="btn-sort-raw" class="text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-1">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+              <span>Sắp xếp tăng dần</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Interactive Table Editor -->
+        <div id="panel-raw-table" class="hidden space-y-3">
+          <div class="flex flex-wrap gap-2">
+            <input id="add-value-input" type="number" step="any" placeholder="Giá trị (xᵢ)..." class="flex-1 min-w-[120px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            <input id="add-freq-input" type="number" min="1" step="1" value="1" placeholder="Tần số (nᵢ)" class="w-28 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            <button type="button" id="btn-add-value" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition inline-flex items-center gap-1">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Thêm</span>
+            </button>
+          </div>
+          <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-600 sticky top-0 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2 w-14">STT</th>
+                  <th class="px-3 py-2">Giá trị (xᵢ)</th>
+                  <th class="px-3 py-2">Tần số (nᵢ)</th>
+                  <th class="px-3 py-2 w-20 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="raw-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Grouping Settings -->
+      <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <h2 class="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+          <span>2. Cấu hình ghép nhóm</span>
+        </h2>
+
+        <div class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Chế độ chia nhóm</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="mode-auto" class="px-3 py-2 rounded-lg border border-indigo-600 bg-indigo-50 text-indigo-700 font-medium text-xs sm:text-sm transition">Tự động (Theo số nhóm)</button>
+              <button type="button" id="mode-manual" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-xs sm:text-sm transition">Tùy chỉnh (Đầu mút &amp; Bề rộng)</button>
+            </div>
+          </div>
+
+          <div id="auto-controls" class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="num-groups" class="block text-xs font-medium text-slate-600 mb-1">Số nhóm (k)</label>
+              <input id="num-groups" type="number" min="2" max="15" value="5" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label for="interval-type-auto" class="block text-xs font-medium text-slate-600 mb-1">Quy ước khoảng</label>
+              <select id="interval-type-auto" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:border-indigo-500 outline-none">
+                <option value="left-closed">[a; b) — Chuẩn SGK</option>
+                <option value="right-closed">(a; b]</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="manual-controls" class="hidden grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="manual-start" class="block text-xs font-medium text-slate-600 mb-1">Bắt đầu (a₀)</label>
+              <input id="manual-start" type="number" step="any" value="4" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label for="manual-width" class="block text-xs font-medium text-slate-600 mb-1">Độ dài (h)</label>
+              <input id="manual-width" type="number" step="any" min="0.0001" value="1" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+            <div>
+              <label for="manual-count" class="block text-xs font-medium text-slate-600 mb-1">Số nhóm (k)</label>
+              <input id="manual-count" type="number" min="2" max="20" value="6" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+          </div>
+
+          <!-- Quick Summary Box -->
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 grid grid-cols-4 gap-2 text-center">
+            <div>
+              <div class="text-[11px] text-slate-500">Cỡ mẫu (n)</div>
+              <div id="stat-n" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">Min</div>
+              <div id="stat-min" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">Max</div>
+              <div id="stat-max" class="text-sm font-bold text-slate-900 tabular-nums">—</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500">TB cộng (x̄)</div>
+              <div id="stat-mean" class="text-sm font-bold text-indigo-700 tabular-nums">—</div>
+            </div>
+          </div>
+          <p id="grouping-warning" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5"></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Middle Section: Grouped Table & Chart -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Grouped Frequency Table -->
+      <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+            <i data-lucide="table-2" class="w-4 h-4 text-indigo-600"></i>
+            <span>3. Bảng mẫu số liệu ghép nhóm</span>
+          </h2>
+          <span class="text-xs text-slate-500">Tự động cập nhật</span>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5 font-semibold">Nhóm</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Giá trị đại diện (cᵢ)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Tần số (nᵢ)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Tần số tích lũy (cfᵢ)</th>
+                <th class="px-3 py-2.5 font-semibold text-right">Tần suất (%)</th>
+              </tr>
+            </thead>
+            <tbody id="grouped-table-body" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            <tfoot id="grouped-table-foot" class="bg-slate-50 border-t border-slate-200 font-semibold text-slate-900 tabular-nums"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Histogram Chart -->
+      <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="bar-chart-2" class="w-4 h-4 text-indigo-600"></i>
+          <span>Biểu đồ tần số ghép nhóm</span>
+        </h2>
+        <div class="relative h-72">
+          <canvas id="histogram-chart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Section: Key Statistical Measures -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="calculator" class="w-4 h-4 text-indigo-600"></i>
+          <span>4. Các số đặc trưng đo xu thế trung tâm (Mẫu ghép nhóm &amp; Mẫu thô)</span>
+        </h2>
+        <button type="button" id="btn-toggle-steps" class="text-xs sm:text-sm font-medium text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span id="toggle-steps-label">Ẩn công thức chi tiết</span>
+        </button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Q1 -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Tứ phân vị thứ nhất (Q₁)</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-medium">25%</span>
+          </div>
+          <div id="val-q1" class="text-xl font-bold text-slate-900 tabular-nums">—</div>
+          <div id="raw-q1" class="text-xs text-slate-500 tabular-nums">Mẫu thô: —</div>
+        </div>
+
+        <!-- Median / Q2 -->
+        <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-indigo-800">Trung vị (Mₑ = Q₂)</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium">50%</span>
+          </div>
+          <div id="val-me" class="text-xl font-bold text-indigo-700 tabular-nums">—</div>
+          <div id="raw-me" class="text-xs text-indigo-600/80 tabular-nums">Mẫu thô: —</div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Tứ phân vị thứ ba (Q₃)</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-medium">75%</span>
+          </div>
+          <div id="val-q3" class="text-xl font-bold text-slate-900 tabular-nums">—</div>
+          <div id="raw-q3" class="text-xs text-slate-500 tabular-nums">Mẫu thô: —</div>
+        </div>
+
+        <!-- IQR -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-600">Khoảng tứ phân vị (ΔQ)</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">Q₃ − Q₁</span>
+          </div>
+          <div id="val-iqr" class="text-xl font-bold text-slate-900 tabular-nums">—</div>
+          <div id="raw-iqr" class="text-xs text-slate-500 tabular-nums">Mẫu thô: —</div>
+        </div>
+
+        <!-- Mode -->
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-800">Mốt (M₀)</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-medium">Phổ biến</span>
+          </div>
+          <div id="val-mo" class="text-xl font-bold text-emerald-700 tabular-nums">—</div>
+          <div id="raw-mo" class="text-xs text-emerald-700/80 tabular-nums truncate" title="">Mẫu thô: —</div>
+        </div>
+      </div>
+
+      <!-- Step-by-step Formula Breakdown -->
+      <div id="steps-panel" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+        <div class="rounded-lg border border-slate-200 p-3.5 bg-slate-50/50 space-y-1.5">
+          <div class="text-xs font-semibold text-slate-800">Chi tiết tính Trung vị (Mₑ) &amp; Tứ phân vị (Q₁, Q₂, Q₃)</div>
+          <div id="steps-quartiles" class="text-xs text-slate-600 space-y-1.5 leading-relaxed"></div>
+        </div>
+        <div class="rounded-lg border border-slate-200 p-3.5 bg-slate-50/50 space-y-1.5">
+          <div class="text-xs font-semibold text-slate-800">Chi tiết tính Mốt (M₀) &amp; Ghi chú công thức</div>
+          <div id="steps-mode" class="text-xs text-slate-600 space-y-1.5 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Presets
+    const PRESETS = {
+      freqTable: {
+        values: [5, 6, 7, 8, 9, 10],
+        freqs: [2, 5, 8, 12, 9, 4]
+      },
+      scores: {
+        values: [
+          4.5, 5.0, 5.2, 5.5, 5.8, 6.0, 6.0, 6.2, 6.5, 6.5,
+          6.8, 7.0, 7.0, 7.2, 7.2, 7.5, 7.5, 7.5, 7.8, 7.8,
+          8.0, 8.0, 8.0, 8.2, 8.2, 8.5, 8.5, 8.5, 8.8, 8.8,
+          9.0, 9.0, 9.2, 9.2, 9.5, 9.5, 9.8, 4.0, 5.4, 6.9
+        ],
+        freqs: []
+      },
+      heights: {
+        values: [
+          152, 154, 155, 156, 157, 158, 159, 160, 160, 161,
+          162, 162, 163, 163, 164, 165, 165, 165, 166, 167,
+          168, 168, 169, 170, 170, 171, 172, 173, 174, 175,
+          176, 177, 178, 179, 181, 183
+        ],
+        freqs: []
+      }
+    };
+
+    function buildEntries(values, freqs = []) {
+      return values.map((val, i) => {
+        const f = freqs[i];
+        return {
+          val,
+          freq: (Number.isFinite(f) && f >= 0) ? Math.round(f) : 1
+        };
+      });
+    }
+
+    // App State
+    const state = {
+      entries: buildEntries(PRESETS.freqTable.values, PRESETS.freqTable.freqs),
+      groupingMode: 'auto', // 'auto' | 'manual'
+      numGroups: 5,
+      intervalType: 'left-closed', // 'left-closed' [a; b) | 'right-closed' (a; b]
+      manualStart: 4,
+      manualWidth: 1,
+      manualCount: 6,
+      showSteps: true,
+      groups: [],
+      chart: null
+    };
+
+    // DOM Elements
+    const el = {
+      rawInput: document.getElementById('raw-input'),
+      freqInput: document.getElementById('freq-input'),
+      freqMismatchWarning: document.getElementById('freq-mismatch-warning'),
+      parseStatus: document.getElementById('parse-status'),
+      rawCountBadge: document.getElementById('raw-count-badge'),
+      rawTableBody: document.getElementById('raw-table-body'),
+      addValueInput: document.getElementById('add-value-input'),
+      addFreqInput: document.getElementById('add-freq-input'),
+      tabRawText: document.getElementById('tab-raw-text'),
+      tabRawTable: document.getElementById('tab-raw-table'),
+      panelRawText: document.getElementById('panel-raw-text'),
+      panelRawTable: document.getElementById('panel-raw-table'),
+      modeAuto: document.getElementById('mode-auto'),
+      modeManual: document.getElementById('mode-manual'),
+      autoControls: document.getElementById('auto-controls'),
+      manualControls: document.getElementById('manual-controls'),
+      numGroups: document.getElementById('num-groups'),
+      intervalTypeAuto: document.getElementById('interval-type-auto'),
+      manualStart: document.getElementById('manual-start'),
+      manualWidth: document.getElementById('manual-width'),
+      manualCount: document.getElementById('manual-count'),
+      groupingWarning: document.getElementById('grouping-warning'),
+      groupedTableBody: document.getElementById('grouped-table-body'),
+      groupedTableFoot: document.getElementById('grouped-table-foot'),
+      statN: document.getElementById('stat-n'),
+      statMin: document.getElementById('stat-min'),
+      statMax: document.getElementById('stat-max'),
+      statMean: document.getElementById('stat-mean'),
+      valQ1: document.getElementById('val-q1'),
+      valMe: document.getElementById('val-me'),
+      valQ3: document.getElementById('val-q3'),
+      valIqr: document.getElementById('val-iqr'),
+      valMo: document.getElementById('val-mo'),
+      rawQ1: document.getElementById('raw-q1'),
+      rawMe: document.getElementById('raw-me'),
+      rawQ3: document.getElementById('raw-q3'),
+      rawIqr: document.getElementById('raw-iqr'),
+      rawMo: document.getElementById('raw-mo'),
+      stepsPanel: document.getElementById('steps-panel'),
+      stepsQuartiles: document.getElementById('steps-quartiles'),
+      stepsMode: document.getElementById('steps-mode'),
+      btnToggleSteps: document.getElementById('btn-toggle-steps'),
+      toggleStepsLabel: document.getElementById('toggle-steps-label'),
+      toast: document.getElementById('toast'),
+      toastMsg: document.getElementById('toast-msg')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toastMsg.textContent = msg;
+      el.toast.classList.remove('hidden');
+      el.toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('hidden');
+        el.toast.classList.remove('flex');
+      }, 2400);
+    }
+
+    function fmt(num, digits = 2) {
+      if (num === null || num === undefined || Number.isNaN(num)) return '—';
+      return Number(num.toFixed(digits)).toString();
+    }
+
+    function parseRawText(text) {
+      if (!text.trim()) return [];
+      const tokens = text.split(/[\s,;|\t\n]+/).filter(Boolean);
+      const nums = [];
+      for (const t of tokens) {
+        const val = Number(t);
+        if (Number.isFinite(val)) nums.push(val);
+      }
+      return nums;
+    }
+
+    function syncTextareaFromData(forceFreq = true) {
+      el.rawInput.value = state.entries.map(e => e.val).join(', ');
+      if (forceFreq) {
+        const hasCustomFreq = state.entries.some(e => e.freq !== 1);
+        el.freqInput.value = hasCustomFreq ? state.entries.map(e => e.freq).join(', ') : '';
+      }
+      el.freqMismatchWarning.classList.add('hidden');
+    }
+
+    function updateEntriesFromInputs() {
+      const vals = parseRawText(el.rawInput.value);
+      const freqs = parseRawText(el.freqInput.value);
+      el.freqMismatchWarning.classList.add('hidden');
+      if (freqs.length > 0 && freqs.length !== vals.length) {
+        el.freqMismatchWarning.textContent = `Số lượng giá trị (${vals.length}) và số lượng tần số (${freqs.length}) chưa khớp — các giá trị thiếu tần số tạm tính là 1.`;
+        el.freqMismatchWarning.classList.remove('hidden');
+      }
+      state.entries = buildEntries(vals, freqs);
+    }
+
+    function getExpandedData(entries) {
+      const out = [];
+      for (const e of entries) {
+        const count = Math.max(0, Math.round(e.freq));
+        for (let i = 0; i < count; i++) {
+          out.push(e.val);
+          if (out.length >= 100000) return out;
+        }
+      }
+      return out;
+    }
+
+    // Raw data statistics (exact)
+    function medianOfSorted(arr) {
+      const n = arr.length;
+      if (n === 0) return null;
+      const mid = Math.floor(n / 2);
+      if (n % 2 === 1) return arr[mid];
+      return (arr[mid - 1] + arr[mid]) / 2;
+    }
+
+    function computeRawStats(data) {
+      if (data.length === 0) {
+        return { q1: null, q2: null, q3: null, iqr: null, modes: [] };
+      }
+      const sorted = [...data].sort((a, b) => a - b);
+      const n = sorted.length;
+      const q2 = medianOfSorted(sorted);
+      const lower = sorted.slice(0, Math.floor(n / 2));
+      const upper = n % 2 === 0 ? sorted.slice(n / 2) : sorted.slice(Math.floor(n / 2) + 1);
+      const q1 = lower.length ? medianOfSorted(lower) : sorted[0];
+      const q3 = upper.length ? medianOfSorted(upper) : sorted[n - 1];
+      const iqr = q3 !== null && q1 !== null ? q3 - q1 : null;
+
+      // Mode of raw data
+      const freq = new Map();
+      let maxF = 0;
+      for (const x of sorted) {
+        const c = (freq.get(x) || 0) + 1;
+        freq.set(x, c);
+        if (c > maxF) maxF = c;
+      }
+      let modes = [];
+      if (maxF > 1 || freq.size === 1) {
+        for (const [val, c] of freq.entries()) {
+          if (c === maxF) modes.push(val);
+        }
+      }
+      return { q1, q2, q3, iqr, modes };
+    }
+
+    // Build groups from state.entries
+    function buildGroups() {
+      const activeEntries = state.entries.filter(e => e.freq > 0);
+      el.groupingWarning.classList.add('hidden');
+      el.groupingWarning.textContent = '';
+
+      if (activeEntries.length === 0) {
+        state.groups = [];
+        return;
+      }
+
+      const vals = activeEntries.map(e => e.val);
+      const minVal = Math.min(...vals);
+      const maxVal = Math.max(...vals);
+      let start, width, count;
+
+      if (state.groupingMode === 'auto') {
+        count = Math.max(2, Math.min(20, Math.floor(state.numGroups) || 5));
+        if (minVal === maxVal) {
+          start = minVal - 1;
+          width = 1;
+        } else {
+          const range = maxVal - minVal;
+          const rawWidth = range / count;
+          // Nice step rounding
+          const mag = Math.pow(10, Math.floor(Math.log10(rawWidth)));
+          const norm = rawWidth / mag;
+          let niceNorm = 1;
+          if (norm <= 1) niceNorm = 1;
+          else if (norm <= 1.5) niceNorm = 1.5;
+          else if (norm <= 2) niceNorm = 2;
+          else if (norm <= 2.5) niceNorm = 2.5;
+          else if (norm <= 5) niceNorm = 5;
+          else niceNorm = 10;
+
+          width = niceNorm * mag;
+          start = Math.floor(minVal / width) * width;
+          // Ensure maxVal fits in count groups, otherwise expand width or count
+          while (start + count * width < maxVal) {
+            count += 1;
+            if (count > 20) {
+              width = (maxVal - start) / count;
+              break;
+            }
+          }
+          // Fix floating point noise
+          width = Number(width.toPrecision(10));
+          start = Number(start.toPrecision(10));
+        }
+      } else {
+        start = Number.isFinite(state.manualStart) ? state.manualStart : Math.floor(minVal);
+        width = state.manualWidth > 0 ? state.manualWidth : 1;
+        count = Math.max(2, Math.min(25, Math.floor(state.manualCount) || 5));
+      }
+
+      const groups = [];
+      for (let i = 0; i < count; i++) {
+        const a = Number((start + i * width).toPrecision(10));
+        const b = Number((start + (i + 1) * width).toPrecision(10));
+        groups.push({
+          index: i,
+          a,
+          b,
+          width: Number((b - a).toPrecision(10)),
+          mid: Number(((a + b) / 2).toPrecision(10)),
+          freq: 0,
+          cumFreq: 0
+        });
+      }
+
+      let outsideCount = 0;
+      const isLeftClosed = state.intervalType === 'left-closed';
+
+      for (const entry of activeEntries) {
+        const x = entry.val;
+        const w = entry.freq;
+        let placed = false;
+        for (let i = 0; i < groups.length; i++) {
+          const g = groups[i];
+          const isFirst = i === 0;
+          const isLast = i === groups.length - 1;
+          if (isLeftClosed) {
+            // [a; b) and last group [a; b]
+            if ((x >= g.a && x < g.b) || (isLast && x === g.b)) {
+              g.freq += w;
+              placed = true;
+              break;
+            }
+          } else {
+            // (a; b] and first group [a; b]
+            if ((x > g.a && x <= g.b) || (isFirst && x === g.a)) {
+              g.freq += w;
+              placed = true;
+              break;
+            }
+          }
+        }
+        if (!placed) outsideCount += w;
+      }
+
+      let running = 0;
+      for (const g of groups) {
+        running += g.freq;
+        g.cumFreq = running;
+      }
+
+      if (outsideCount > 0) {
+        el.groupingWarning.textContent = `Lưu ý: Có ${outsideCount} giá trị nằm ngoài phạm vi các nhóm tùy chỉnh [${groups[0].a}; ${groups[groups.length - 1].b}]. Hãy điều chỉnh lại đầu mút hoặc độ dài nhóm.`;
+        el.groupingWarning.classList.remove('hidden');
+      }
+
+      state.groups = groups;
+    }
+
+    // Quartile / Median formula for grouped data (Toán 11 GDPT 2018)
+    function computeGroupedQuantile(groups, totalN, fraction, label) {
+      if (totalN === 0 || groups.length === 0) return null;
+      const target = fraction * totalN;
+      const idx = groups.findIndex(g => g.cumFreq >= target);
+      if (idx === -1) return null;
+
+      const g = groups[idx];
+      const C = idx === 0 ? 0 : groups[idx - 1].cumFreq;
+      const um = g.a;
+      const nm = g.freq;
+      const h = g.width;
+
+      if (nm === 0) return null;
+      const value = um + ((target - C) / nm) * h;
+
+      return {
+        label,
+        value,
+        groupIdx: idx,
+        groupLabel: formatGroupLabel(g, idx, groups.length),
+        target,
+        um,
+        C,
+        nm,
+        h
+      };
+    }
+
+    // Mode formula for grouped data (Toán 11 GDPT 2018)
+    function computeGroupedModes(groups, totalN) {
+      if (totalN === 0 || groups.length === 0) return [];
+      const maxFreq = Math.max(...groups.map(g => g.freq));
+      if (maxFreq === 0) return [];
+
+      const modeIndices = [];
+      groups.forEach((g, idx) => {
+        if (g.freq === maxFreq) modeIndices.push(idx);
+      });
+
+      const results = [];
+      for (const j of modeIndices) {
+        const g = groups[j];
+        const nj = g.freq;
+        const njPrev = j === 0 ? 0 : groups[j - 1].freq;
+        const njNext = j === groups.length - 1 ? 0 : groups[j + 1].freq;
+        const d1 = nj - njPrev;
+        const d2 = nj - njNext;
+        const denom = d1 + d2;
+        if (denom === 0) {
+          results.push({
+            value: g.mid,
+            groupIdx: j,
+            groupLabel: formatGroupLabel(g, j, groups.length),
+            um: g.a,
+            nj,
+            njPrev,
+            njNext,
+            h: g.width,
+            degenerate: true
+          });
+        } else {
+          const val = g.a + (d1 / denom) * g.width;
+          results.push({
+            value: val,
+            groupIdx: j,
+            groupLabel: formatGroupLabel(g, j, groups.length),
+            um: g.a,
+            nj,
+            njPrev,
+            njNext,
+            h: g.width,
+            degenerate: false
+          });
+        }
+      }
+      return results;
+    }
+
+    function formatGroupLabel(g, idx, totalGroups) {
+      const isLeftClosed = state.intervalType === 'left-closed';
+      if (isLeftClosed) {
+        const rightBracket = idx === totalGroups - 1 ? ']' : ')';
+        return `[${g.a}; ${g.b}${rightBracket}`;
+      } else {
+        const leftBracket = idx === 0 ? '[' : '(';
+        return `${leftBracket}${g.a}; ${g.b}]`;
+      }
+    }
+
+    function renderAll() {
+      const distinctCount = state.entries.length;
+      const totalN = state.entries.reduce((acc, e) => acc + e.freq, 0);
+      const activeEntries = state.entries.filter(e => e.freq > 0);
+      el.rawCountBadge.textContent = distinctCount;
+      el.parseStatus.textContent = `Đã nhận diện: ${distinctCount} giá trị • Tổng cỡ mẫu (n) = ${totalN}`;
+
+      // Render raw table tab
+      el.rawTableBody.innerHTML = state.entries.map((entry, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-1.5 text-slate-500 tabular-nums">${idx + 1}</td>
+          <td class="px-3 py-1.5 font-medium text-slate-800 tabular-nums">
+            <input type="number" step="any" data-raw-idx="${idx}" value="${entry.val}" class="raw-edit-input w-24 rounded border border-transparent hover:border-slate-300 focus:border-indigo-500 px-1.5 py-0.5 outline-none bg-transparent focus:bg-white" />
+          </td>
+          <td class="px-3 py-1.5 font-medium text-slate-800 tabular-nums">
+            <input type="number" min="0" step="1" data-freq-idx="${idx}" value="${entry.freq}" class="freq-edit-input w-20 rounded border border-transparent hover:border-slate-300 focus:border-indigo-500 px-1.5 py-0.5 outline-none bg-transparent focus:bg-white" />
+          </td>
+          <td class="px-3 py-1.5 text-right">
+            <button type="button" data-del-idx="${idx}" class="raw-del-btn text-rose-500 hover:text-rose-700 text-xs font-medium px-1.5 py-0.5 rounded hover:bg-rose-50">Xóa</button>
+          </td>
+        </tr>
+      `).join('');
+
+      buildGroups();
+
+      const groups = state.groups;
+      const totalGroupedN = groups.reduce((acc, g) => acc + g.freq, 0);
+
+      // Summary stats
+      el.statN.textContent = totalN > 0 ? totalN : '—';
+      el.statMin.textContent = activeEntries.length > 0 ? fmt(Math.min(...activeEntries.map(e => e.val)), 4) : '—';
+      el.statMax.textContent = activeEntries.length > 0 ? fmt(Math.max(...activeEntries.map(e => e.val)), 4) : '—';
+
+      let groupedMean = null;
+      if (totalGroupedN > 0) {
+        const sumWeighted = groups.reduce((acc, g) => acc + g.freq * g.mid, 0);
+        groupedMean = sumWeighted / totalGroupedN;
+      }
+      el.statMean.textContent = groupedMean !== null ? fmt(groupedMean, 2) : '—';
+
+      // Render Grouped Table
+      if (groups.length === 0) {
+        el.groupedTableBody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-3 py-8 text-center text-slate-400">Chưa có dữ liệu. Hãy nhập dãy số hoặc chọn một bộ dữ liệu mẫu.</td>
+          </tr>
+        `;
+        el.groupedTableFoot.innerHTML = '';
+      } else {
+        el.groupedTableBody.innerHTML = groups.map((g, idx) => {
+          const pct = totalGroupedN > 0 ? (g.freq / totalGroupedN) * 100 : 0;
+          return `
+            <tr class="hover:bg-slate-50/80">
+              <td class="px-3 py-2 font-medium text-slate-900">${formatGroupLabel(g, idx, groups.length)}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${fmt(g.mid, 3)}</td>
+              <td class="px-3 py-2 text-right font-semibold text-slate-900">${g.freq}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${g.cumFreq}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${fmt(pct, 1)}%</td>
+            </tr>
+          `;
+        }).join('');
+
+        el.groupedTableFoot.innerHTML = `
+          <tr>
+            <td class="px-3 py-2">Tổng cộng</td>
+            <td class="px-3 py-2 text-right">—</td>
+            <td class="px-3 py-2 text-right">${totalGroupedN}</td>
+            <td class="px-3 py-2 text-right">—</td>
+            <td class="px-3 py-2 text-right">${totalGroupedN > 0 ? '100%' : '0%'}</td>
+          </tr>
+        `;
+      }
+
+      // Compute raw & grouped statistics
+      const rawStats = computeRawStats(getExpandedData(state.entries));
+      const q1 = computeGroupedQuantile(groups, totalGroupedN, 0.25, 'Q₁');
+      const me = computeGroupedQuantile(groups, totalGroupedN, 0.50, 'Mₑ (Q₂)');
+      const q3 = computeGroupedQuantile(groups, totalGroupedN, 0.75, 'Q₃');
+      const modes = computeGroupedModes(groups, totalGroupedN);
+
+      el.valQ1.textContent = q1 ? fmt(q1.value, 3) : '—';
+      el.valMe.textContent = me ? fmt(me.value, 3) : '—';
+      el.valQ3.textContent = q3 ? fmt(q3.value, 3) : '—';
+      el.valIqr.textContent = (q1 && q3) ? fmt(q3.value - q1.value, 3) : '—';
+      el.valMo.textContent = modes.length > 0 ? modes.map(m => fmt(m.value, 3)).join('; ') : '—';
+
+      el.rawQ1.textContent = `Mẫu thô: ${rawStats.q1 !== null ? fmt(rawStats.q1, 3) : '—'}`;
+      el.rawMe.textContent = `Mẫu thô: ${rawStats.q2 !== null ? fmt(rawStats.q2, 3) : '—'}`;
+      el.rawQ3.textContent = `Mẫu thô: ${rawStats.q3 !== null ? fmt(rawStats.q3, 3) : '—'}`;
+      el.rawIqr.textContent = `Mẫu thô: ${rawStats.iqr !== null ? fmt(rawStats.iqr, 3) : '—'}`;
+      const rawModeText = rawStats.modes.length > 0 ? rawStats.modes.map(v => fmt(v, 3)).join(', ') : 'Không có';
+      el.rawMo.textContent = `Mẫu thô: ${rawModeText}`;
+      el.rawMo.title = `Mẫu thô: ${rawModeText}`;
+
+      // Render Step-by-step explanations
+      renderSteps(q1, me, q3, modes, totalGroupedN);
+
+      // Render Chart
+      renderChart(groups);
+    }
+
+    function renderSteps(q1, me, q3, modes, totalN) {
+      if (totalN === 0) {
+        el.stepsQuartiles.innerHTML = '<p class="text-slate-400">Nhập dữ liệu để xem chi tiết từng bước tính.</p>';
+        el.stepsMode.innerHTML = '<p class="text-slate-400">Nhập dữ liệu để xem chi tiết từng bước tính.</p>';
+        return;
+      }
+
+      const formatQStep = (res, fracLabel) => {
+        if (!res) return '';
+        return `
+          <div class="bg-white rounded border border-slate-200 px-2.5 py-2">
+            <span class="font-semibold text-slate-800">${res.label}:</span>
+            Vì ${fracLabel} = ${fmt(res.target, 2)}, nhóm chứa ${res.label} là <strong>${res.groupLabel}</strong>
+            (uₘ = ${res.um}, C = ${res.C}, nₘ = ${res.nm}, h = ${res.h}).<br/>
+            <span class="font-mono text-[11px] text-indigo-700">
+              ${res.label} = ${res.um} + ((${fmt(res.target, 2)} − ${res.C}) / ${res.nm}) × ${res.h} = <strong>${fmt(res.value, 3)}</strong>
+            </span>
+          </div>
+        `;
+      };
+
+      el.stepsQuartiles.innerHTML = [
+        formatQStep(q1, 'n/4'),
+        formatQStep(me, 'n/2'),
+        formatQStep(q3, '3n/4')
+      ].join('');
+
+      if (modes.length === 0) {
+        el.stepsMode.innerHTML = '<p class="text-slate-400">Không xác định được mốt.</p>';
+      } else {
+        el.stepsMode.innerHTML = modes.map((m, idx) => {
+          const title = modes.length > 1 ? `Mốt thứ ${idx + 1}` : 'Mốt (M₀)';
+          if (m.degenerate) {
+            return `
+              <div class="bg-white rounded border border-slate-200 px-2.5 py-2">
+                <span class="font-semibold text-slate-800">${title}:</span>
+                Nhóm <strong>${m.groupLabel}</strong> có tần số bằng các nhóm lân cận (nⱼ = ${m.nj}), lấy giá trị đại diện = <strong>${fmt(m.value, 3)}</strong>.
+              </div>
+            `;
+          }
+          return `
+            <div class="bg-white rounded border border-slate-200 px-2.5 py-2">
+              <span class="font-semibold text-slate-800">${title}:</span>
+              Nhóm chứa mốt là <strong>${m.groupLabel}</strong> có tần số lớn nhất nⱼ = ${m.nj}
+              (uⱼ = ${m.um}, nⱼ₋₁ = ${m.njPrev}, nⱼ₊₁ = ${m.njNext}, h = ${m.h}).<br/>
+              <span class="font-mono text-[11px] text-emerald-700">
+                M₀ = ${m.um} + ((${m.nj} − ${m.njPrev}) / ((${m.nj} − ${m.njPrev}) + (${m.nj} − ${m.njNext}))) × ${m.h} = <strong>${fmt(m.value, 3)}</strong>
+              </span>
+            </div>
+          `;
+        }).join('') + `
+          <p class="text-[11px] text-slate-500 pt-1">
+            Công thức áp dụng theo chuẩn Toán 11 (GDPT 2018) cho mẫu số liệu ghép nhóm.
+          </p>
+        `;
+      }
+    }
+
+    function renderChart(groups) {
+      const ctx = document.getElementById('histogram-chart').getContext('2d');
+      const labels = groups.map((g, idx) => formatGroupLabel(g, idx, groups.length));
+      const data = groups.map(g => g.freq);
+
+      if (state.chart) {
+        state.chart.data.labels = labels;
+        state.chart.data.datasets[0].data = data;
+        state.chart.update();
+        return;
+      }
+
+      state.chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Tần số (nᵢ)',
+            data,
+            backgroundColor: 'rgba(79, 70, 229, 0.78)',
+            borderColor: 'rgba(67, 56, 202, 1)',
+            borderWidth: 1,
+            borderRadius: 4,
+            barPercentage: 0.92,
+            categoryPercentage: 0.92
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctxItem) => `Tần số: ${ctxItem.parsed.y}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0 },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    // Event Listeners
+    el.rawInput.addEventListener('input', () => {
+      updateEntriesFromInputs();
+      renderAll();
+    });
+
+    el.freqInput.addEventListener('input', () => {
+      updateEntriesFromInputs();
+      renderAll();
+    });
+
+    el.tabRawText.addEventListener('click', () => {
+      el.tabRawText.classList.add('border-indigo-600', 'text-indigo-600');
+      el.tabRawText.classList.remove('border-transparent', 'text-slate-500');
+      el.tabRawTable.classList.remove('border-indigo-600', 'text-indigo-600');
+      el.tabRawTable.classList.add('border-transparent', 'text-slate-500');
+      el.panelRawText.classList.remove('hidden');
+      el.panelRawTable.classList.add('hidden');
+    });
+
+    el.tabRawTable.addEventListener('click', () => {
+      el.tabRawTable.classList.add('border-indigo-600', 'text-indigo-600');
+      el.tabRawTable.classList.remove('border-transparent', 'text-slate-500');
+      el.tabRawText.classList.remove('border-indigo-600', 'text-indigo-600');
+      el.tabRawText.classList.add('border-transparent', 'text-slate-500');
+      el.panelRawTable.classList.remove('hidden');
+      el.panelRawText.classList.add('hidden');
+    });
+
+    document.getElementById('btn-add-value').addEventListener('click', () => {
+      const val = Number(el.addValueInput.value);
+      const freqRaw = Number(el.addFreqInput.value);
+      const freq = (Number.isFinite(freqRaw) && freqRaw >= 0 && el.addFreqInput.value.trim() !== '') ? Math.round(freqRaw) : 1;
+      if (!Number.isFinite(val) || el.addValueInput.value.trim() === '') {
+        showToast('Vui lòng nhập một số hợp lệ.');
+        return;
+      }
+      state.entries.push({ val, freq });
+      el.addValueInput.value = '';
+      el.addFreqInput.value = '1';
+      syncTextareaFromData(true);
+      renderAll();
+    });
+
+    el.addValueInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btn-add-value').click();
+      }
+    });
+
+    el.addFreqInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btn-add-value').click();
+      }
+    });
+
+    el.rawTableBody.addEventListener('change', (e) => {
+      if (e.target.classList.contains('raw-edit-input')) {
+        const idx = Number(e.target.dataset.rawIdx);
+        const val = Number(e.target.value);
+        if (Number.isFinite(val)) {
+          state.entries[idx].val = val;
+          syncTextareaFromData(true);
+          renderAll();
+        }
+      } else if (e.target.classList.contains('freq-edit-input')) {
+        const idx = Number(e.target.dataset.freqIdx);
+        const freq = Number(e.target.value);
+        if (Number.isFinite(freq) && freq >= 0) {
+          state.entries[idx].freq = Math.round(freq);
+          syncTextareaFromData(true);
+          renderAll();
+        }
+      }
+    });
+
+    el.rawTableBody.addEventListener('click', (e) => {
+      if (e.target.classList.contains('raw-del-btn')) {
+        const idx = Number(e.target.dataset.delIdx);
+        state.entries.splice(idx, 1);
+        syncTextareaFromData(true);
+        renderAll();
+      }
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        const preset = PRESETS[key];
+        state.entries = buildEntries(preset.values, preset.freqs);
+        state.numGroups = key === 'freqTable' ? 5 : 6;
+        el.numGroups.value = state.numGroups;
+        syncTextareaFromData(true);
+        renderAll();
+        showToast('Đã nạp bộ dữ liệu mẫu.');
+      });
+    });
+
+    document.getElementById('btn-random').addEventListener('click', () => {
+      const count = 30 + Math.floor(Math.random() * 21);
+      const base = 10 + Math.floor(Math.random() * 40);
+      const spread = 15 + Math.floor(Math.random() * 25);
+      const arr = [];
+      for (let i = 0; i < count; i++) {
+        const r = (Math.random() + Math.random()) / 2;
+        arr.push(Number((base + r * spread).toFixed(1)));
+      }
+      state.entries = buildEntries(arr, []);
+      syncTextareaFromData(true);
+      renderAll();
+      showToast(`Đã tạo ngẫu nhiên ${count} giá trị.`);
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      state.entries = [];
+      syncTextareaFromData(true);
+      renderAll();
+      showToast('Đã xóa toàn bộ số liệu.');
+    });
+
+    document.getElementById('btn-sort-raw').addEventListener('click', () => {
+      state.entries.sort((a, b) => a.val - b.val);
+      syncTextareaFromData(true);
+      renderAll();
+      showToast('Đã sắp xếp mẫu số liệu tăng dần.');
+    });
+
+    el.modeAuto.addEventListener('click', () => {
+      state.groupingMode = 'auto';
+      el.modeAuto.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+      el.modeAuto.classList.remove('border-slate-200', 'bg-white', 'text-slate-600');
+      el.modeManual.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+      el.modeManual.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
+      el.autoControls.classList.remove('hidden');
+      el.manualControls.classList.add('hidden');
+      renderAll();
+    });
+
+    el.modeManual.addEventListener('click', () => {
+      state.groupingMode = 'manual';
+      el.modeManual.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+      el.modeManual.classList.remove('border-slate-200', 'bg-white', 'text-slate-600');
+      el.modeAuto.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+      el.modeAuto.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
+      el.manualControls.classList.remove('hidden');
+      el.autoControls.classList.add('hidden');
+      if (state.groups.length > 0) {
+        state.manualStart = state.groups[0].a;
+        state.manualWidth = state.groups[0].width;
+        state.manualCount = state.groups.length;
+        el.manualStart.value = state.manualStart;
+        el.manualWidth.value = state.manualWidth;
+        el.manualCount.value = state.manualCount;
+      }
+      renderAll();
+    });
+
+    el.numGroups.addEventListener('input', () => {
+      state.numGroups = Number(el.numGroups.value);
+      renderAll();
+    });
+
+    el.intervalTypeAuto.addEventListener('change', () => {
+      state.intervalType = el.intervalTypeAuto.value;
+      renderAll();
+    });
+
+    el.manualStart.addEventListener('input', () => {
+      state.manualStart = Number(el.manualStart.value);
+      renderAll();
+    });
+
+    el.manualWidth.addEventListener('input', () => {
+      state.manualWidth = Number(el.manualWidth.value);
+      renderAll();
+    });
+
+    el.manualCount.addEventListener('input', () => {
+      state.manualCount = Number(el.manualCount.value);
+      renderAll();
+    });
+
+    el.btnToggleSteps.addEventListener('click', () => {
+      state.showSteps = !state.showSteps;
+      if (state.showSteps) {
+        el.stepsPanel.classList.remove('hidden');
+        el.toggleStepsLabel.textContent = 'Ẩn công thức chi tiết';
+      } else {
+        el.stepsPanel.classList.add('hidden');
+        el.toggleStepsLabel.textContent = 'Hiện công thức chi tiết';
+      }
+    });
+
+    // Copy & Export CSV
+    function buildTableCSV() {
+      const totalN = state.groups.reduce((acc, g) => acc + g.freq, 0);
+      const rows = [['Nhóm', 'Giá trị đại diện', 'Tần số', 'Tần số tích lũy', 'Tần suất (%)']];
+      state.groups.forEach((g, idx) => {
+        const pct = totalN > 0 ? ((g.freq / totalN) * 100).toFixed(1) : '0.0';
+        rows.push([
+          `"${formatGroupLabel(g, idx, state.groups.length)}"`,
+          g.mid,
+          g.freq,
+          g.cumFreq,
+          pct
+        ]);
+      });
+      return rows.map(r => r.join(',')).join('\n');
+    }
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      if (state.groups.length === 0) {
+        showToast('Chưa có bảng dữ liệu để xuất.');
+        return;
+      }
+      const csv = '\uFEFF' + buildTableCSV();
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bang_so_lieu_ghep_nhom.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Đã tải xuống file CSV.');
+    });
+
+    document.getElementById('btn-copy-table').addEventListener('click', () => {
+      if (state.groups.length === 0) {
+        showToast('Chưa có bảng dữ liệu để sao chép.');
+        return;
+      }
+      const totalN = state.groups.reduce((acc, g) => acc + g.freq, 0);
+      const lines = ['Nhóm\tGiá trị đại diện\tTần số\tTần số tích lũy\tTần suất (%)'];
+      state.groups.forEach((g, idx) => {
+        const pct = totalN > 0 ? ((g.freq / totalN) * 100).toFixed(1) : '0.0';
+        lines.push(`${formatGroupLabel(g, idx, state.groups.length)}\t${g.mid}\t${g.freq}\t${g.cumFreq}\t${pct}%`);
+      });
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Đã sao chép bảng vào khay nhớ tạm.');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Đã sao chép bảng vào khay nhớ tạm.');
+      } catch (err) {
+        showToast('Không thể tự động sao chép.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Initialize
+    syncTextareaFromData();
+    renderAll();
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
